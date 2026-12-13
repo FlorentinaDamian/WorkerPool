@@ -4,5 +4,7 @@
   "redis_db": 0,
   "queue_name": "workerpool:tasks",
   "download_dir": "downloads",
-  "log_dir": "logs"
+  "log_dir": "logs",
+  "countries": ["ro", "us", "gb", "de", "fr"],
+  "top_limit": 20
 }

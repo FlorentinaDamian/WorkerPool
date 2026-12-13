@@ -4,6 +4,7 @@ from workerpool.config import load_config
 from workerpool.message import Task
 from workerpool.task_queue import TaskQueue
 from workerpool.logger import setup_logging
+from workerpool.master import gather_tasks
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -12,6 +13,7 @@ def main():
     enq.add_argument("disk_path")
     sub.add_parser("dequeue")
     sub.add_parser("size")
+    sub.add_parser("gather")
     args = parser.parse_args()
     config = load_config("config.json")
     log = setup_logging(config.log_dir)
@@ -29,6 +31,11 @@ def main():
                 log.info("Queue is empty")
         elif args.command == "size":
             log.info("Queue size: %d", queue.size())
+        elif args.command == "gather":
+            tasks = gather_tasks(config, log)
+            for task in tasks:
+                print(task.to_json())
+            log.info("Total tasks prepared: %d", len(tasks))
     except redis.RedisError as e:
         log.error("Redis error: %s", e)
 if __name__ == "__main__":
