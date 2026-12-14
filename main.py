@@ -6,8 +6,6 @@ from workerpool.task_queue import TaskQueue
 from workerpool.logger import setup_logging
 from workerpool.master import gather_tasks, publish_tasks
 from workerpool.worker import run_worker
-
-
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -19,12 +17,12 @@ def main():
     sub.add_parser("gather")
     sub.add_parser("publish")
     sub.add_parser("worker")
+    sub.add_parser("recover")
+    sub.add_parser("status")
     args = parser.parse_args()
-
     config = load_config("config.json")
     log = setup_logging(config.log_dir)
     queue = TaskQueue(config)
-
     try:
         if args.command == "enqueue":
             task = Task(args.link, args.disk_path)
@@ -50,6 +48,13 @@ def main():
         elif args.command == "worker":
             queue.client.ping()
             run_worker(queue, log)
+        elif args.command == "recover":
+            log.info("Recovered %d tasks", queue.recover())
+        elif args.command == "status":
+            log.info("pending=%d processing=%d failed=%d",
+                     queue.client.llen(queue.name),
+                     queue.client.llen(queue.processing),
+                     queue.client.llen(queue.failed))
     except redis.RedisError as e:
         log.error("Redis error: %s", e)
 
