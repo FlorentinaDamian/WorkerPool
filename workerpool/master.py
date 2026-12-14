@@ -4,6 +4,7 @@ from bs4 import BeautifulSoup
 from .message import Task
 import requests
 import time
+import redis
 BLOCKED_DOMAINS = {"pornhub.com", "xhamster.com", "xvideos.com",
                    "redtube.com", "onlyfans.com"}
 BLOCKED_WORDS = ("porn", "sex", "xxx", "nimfomane", "tiava", "hentai", "xnxx")
@@ -65,3 +66,23 @@ def gather_tasks(config, log):
         all_tasks.extend(tasks)
         time.sleep(1)                    
     return all_tasks
+def enqueue_with_retry(queue, task, log, attempts=3):
+    for i in range(attempts):
+        try:
+            queue.enqueue(task)
+            log.info("Enqueued %s -> %s", task.link, task.disk_path)
+            return True
+        except redis.RedisError as e:
+            log.warning("Enqueue failed (%d/%d) for %s: %s",
+                        i + 1, attempts, task.link, e)
+            if i < attempts - 1:
+                time.sleep(2 ** i)
+    log.error("Giving up on %s", task.link)
+    return False
+def publish_tasks(queue, tasks, log):
+    ok = 0
+    for task in tasks:
+        if enqueue_with_retry(queue, task, log):
+            ok += 1
+    log.info("Published %d/%d tasks", ok, len(tasks))
+    return ok
