@@ -4,8 +4,10 @@ from workerpool.config import load_config
 from workerpool.message import Task
 from workerpool.task_queue import TaskQueue
 from workerpool.logger import setup_logging
-from workerpool.master import gather_tasks
-from workerpool.master import publish_tasks
+from workerpool.master import gather_tasks, publish_tasks
+from workerpool.worker import run_worker
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -16,10 +18,13 @@ def main():
     sub.add_parser("size")
     sub.add_parser("gather")
     sub.add_parser("publish")
+    sub.add_parser("worker")
     args = parser.parse_args()
+
     config = load_config("config.json")
     log = setup_logging(config.log_dir)
     queue = TaskQueue(config)
+
     try:
         if args.command == "enqueue":
             task = Task(args.link, args.disk_path)
@@ -39,10 +44,15 @@ def main():
                 print(task.to_json())
             log.info("Total tasks prepared: %d", len(tasks))
         elif args.command == "publish":
-            queue.client.ping()         
+            queue.client.ping()
             tasks = gather_tasks(config, log)
             publish_tasks(queue, tasks, log)
+        elif args.command == "worker":
+            queue.client.ping()
+            run_worker(queue, log)
     except redis.RedisError as e:
         log.error("Redis error: %s", e)
+
+
 if __name__ == "__main__":
     main()

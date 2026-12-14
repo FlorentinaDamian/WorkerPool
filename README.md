@@ -31,8 +31,8 @@ Fiecare task este un mesaj JSON:
 |---|---|---|
 | 1 | Coadă, CLI, structură, logging | gata |
 | 2 | Master: linkuri Semrush, top 20 pe țară | gata |
-| 3 | Master: trimiterea task-urilor, cu retry | de făcut |
-| 4 | Workeri: descărcare și salvare | de făcut |
+| 3 | Master: trimiterea task-urilor, cu retry | gata |
+| 4 | Workeri: descărcare și salvare | gata |
 | 5 | Paralelism și recuperare din erori | de făcut |
 | 6 | Loguri, statistici, finisare | de făcut |
 
