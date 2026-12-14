@@ -1,12 +1,29 @@
+"""Command line interface of WorkerPool."""
 import argparse
+import os
+from pathlib import Path
+
 import redis
+
 from workerpool.config import load_config
-from workerpool.message import Task
-from workerpool.task_queue import TaskQueue
 from workerpool.logger import setup_logging
 from workerpool.master import gather_tasks, publish_tasks
+from workerpool.message import Task
+from workerpool.task_queue import TaskQueue
 from workerpool.worker import run_worker
+
+
+def component_name(command):
+    """Return the logger name for the given command."""
+    if command == "worker":
+        return f"worker-{os.getpid()}"
+    if command in ("gather", "publish"):
+        return "master"
+    return "cli"
+
+
 def main():
+    """Parse the command line and run the requested command."""
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     enq = sub.add_parser("enqueue")
@@ -19,9 +36,12 @@ def main():
     sub.add_parser("worker")
     sub.add_parser("recover")
     sub.add_parser("status")
+    sub.add_parser("stats")
+    sub.add_parser("failed")
+    sub.add_parser("clear")
     args = parser.parse_args()
     config = load_config("config.json")
-    log = setup_logging(config.log_dir)
+    log = setup_logging(config.log_dir, component_name(args.command))
     queue = TaskQueue(config)
     try:
         if args.command == "enqueue":
@@ -55,6 +75,21 @@ def main():
                      queue.client.llen(queue.name),
                      queue.client.llen(queue.processing),
                      queue.client.llen(queue.failed))
+        elif args.command == "stats":
+            stats = queue.get_stats()
+            files = sum(1 for _ in Path(config.download_dir).rglob("*.html"))
+            log.info("pending=%d processing=%d failed=%d",
+                     queue.size(),
+                     queue.client.llen(queue.processing),
+                     queue.client.llen(queue.failed))
+            log.info("counters: %s", stats)
+            log.info("files on disk: %d", files)
+        elif args.command == "failed":
+            for item in queue.failed_items():
+                print(f"{item['reason']}: {item['message']}")
+        elif args.command == "clear":
+            queue.clear()
+            log.info("Queue, lists and counters cleared")
     except redis.RedisError as e:
         log.error("Redis error: %s", e)
 
